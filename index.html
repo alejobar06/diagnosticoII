@@ -49,7 +49,7 @@ audio{display:block;width:100%;margin:8px 0}
 <div id="timer" class="hide"></div>
 
 <section id="start">
-<div class="side"><div><span class="num">01</span><span class="eyebrow">Datos base</span><h2>Antes de comenzar</h2><p>Lee las indicaciones y escribe tu nombre.</p></div></div>
+<div class="side"><div><span class="num">01</span><span class="eyebrow">Datos base</span><h2>Antes de comenzar</h2><p>Lee las indicaciones y escribe tus datos.</p></div></div>
 <div>
 <h1>Examen diagnóstico de inglés</h1>
 <p>Este examen <b>no se aprueba ni se pierde</b>: nos muestra qué sabes hoy para planear tus clases.</p>
@@ -66,8 +66,10 @@ audio{display:block;width:100%;margin:8px 0}
 <li>Responde sin traductor, diccionario ni ayuda de otras personas.</li>
 <li>Al terminar, pulsa <b>“Obtener diagnóstico”</b> y espera el mensaje de confirmación.</li>
 </ul>
-<p>Tus respuestas y grabaciones las recibe tu profesor y solo se usan para preparar las clases.</p>
+<p>Tus respuestas y grabaciones las recibe tu profesor. Tus datos de contacto solo se usan para contarte los resultados y preparar las clases.</p>
 <label>Nombre completo <input type="text" id="name" autocomplete="name"></label>
+<label>Correo electrónico <input type="text" id="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="100"></label>
+<label>Número de celular (WhatsApp) <input type="text" id="phone" inputmode="tel" autocomplete="tel" maxlength="20"></label>
 <button id="go">Comenzar</button>
 </div>
 </section>
@@ -91,7 +93,7 @@ audio{display:block;width:100%;margin:8px 0}
 
 <script>
 // URL de Apps Script
-const ENDPOINT='https://script.google.com/macros/s/AKfycbxessmTdCKKP5W8kfgzXQImjtQFLUhifQcF-BbOe3p3A3SUHtdiZ1Xri7f3TrTW082Rpw/exec';
+const ENDPOINT='https://script.google.com/macros/s/AKfycbwTpB_MpE73CiumT6PYYtlMBCzf06RHR8GnT-PVw3SlNBrWj5EFu6ASK3RoisP7nX_74Q/exec';
 const MINUTES=25, MIN_WORDS=[8,15], MIN_SECONDS=5, SAVE='examen-diag';
 const MATCH=['Invoice','Supplier','Sales','Costs'], MEANINGS=['Costos','Factura','Presupuesto','Proveedor','Reunión','Ventas'];
 const FILL=['Yesterday I ___ (go) to the bank.','She ___ (have) a meeting every Monday.','My pencil is ___ (short) than your pencil.'];
@@ -132,7 +134,7 @@ text2:'<b>Text 2</b><br>Hi team,<br>We had a meeting on Monday, but we did not f
 ['What will Mark do tomorrow?',['Pay the rest','Cancel the payment','Visit the office']]]}]}
 ];
 const WRITE=[
-'Escribe en inglés frases cortas sobre ti: tu nombre, tu ciudad y tu trabajo.',
+'Escribe en inglés frases cortas sobre ti: tu nombre, tu edad, tu ciudad y tu trabajo.',
 'Escribe en inglés un mensaje corto a un compañero: qué hiciste ayer y qué vas a hacer mañana.'];
 const SPEAK=[
 'Preséntate en inglés: tu nombre, dónde vives y en qué trabajas.',
@@ -212,7 +214,7 @@ function count(){[0,1].forEach(i=>$('c'+i).textContent=words($('w'+i).value)+' p
 function save(){
   if(!deadline||done)return;
   const v={}; fields().forEach(e=>v[key(e)]=(e.type==='radio'||e.type==='checkbox')?e.checked:e.value);
-  try{localStorage.setItem(SAVE,JSON.stringify({name:$('name').value,deadline,step,v}));}catch(e){}
+  try{localStorage.setItem(SAVE,JSON.stringify({name:$('name').value,email:$('email').value,phone:$('phone').value,deadline,step,v}));}catch(e){}
 }
 $('parts').addEventListener('input',()=>{count();save();});
 $('parts').addEventListener('change',save);
@@ -222,7 +224,12 @@ function begin(end){
   count(); show(step); tick=setInterval(clock,500); clock(); scrollTo(0,0);
 }
 $('go').onclick=()=>{
-  if(!$('name').value.trim()){alert('Escribe tu nombre completo.');$('name').focus();return;}
+  const falta=[];
+  if(!$('name').value.trim())falta.push(['name','Escribe tu nombre completo.']);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('email').value.trim()))falta.push(['email','Escribe un correo válido (ejemplo: nombre@correo.com).']);
+  const d=$('phone').value.replace(/\D/g,'').length;
+  if(d<10||d>15)falta.push(['phone','Escribe tu número de celular (mínimo 10 dígitos).']);
+  if(falta.length){alert('No puedes comenzar todavía:\n\n'+falta.map(f=>'• '+f[1]).join('\n'));$(falta[0][0]).focus();return;}
   begin(Date.now()+MINUTES*60000);
 };
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -298,7 +305,7 @@ $('next').onclick=()=>{
 try{
   const o=JSON.parse(localStorage.getItem(SAVE));
   if(o&&o.deadline){
-    $('name').value=o.name;
+    $('name').value=o.name; $('email').value=o.email||''; $('phone').value=o.phone||'';
     fields().forEach(e=>{const x=o.v[key(e)];if(x===undefined)return;if(e.type==='radio'||e.type==='checkbox')e.checked=x;else e.value=x;});
     step=o.step||0;
     begin(o.deadline);
@@ -315,6 +322,7 @@ async function finish(){
   payload={
     id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
     name:$('name').value.trim(),
+    email:$('email').value.trim(), phone:$('phone').value.trim(),
     answers:Array.from({length:n},(_,i)=>{const s=document.querySelector(`input[name=q${i}]:checked`);return s?+s.value:null;}),
     writing:[$('w0').value,$('w1').value],
     match:MATCH.map((_,i)=>$('m'+i).value),
@@ -331,7 +339,7 @@ async function send(){
     // text/plain evita el bloqueo CORS de Apps Script
     const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
     const j=await r.json(); if(!j.ok)throw new Error(j.error);
-    sent=true; try{localStorage.removeItem(SAVE);}catch(e){} $('status').textContent='¡Listo, gracias!'; $('msg').textContent='Tu profesor ya recibió tus respuestas.';
+    sent=true; try{localStorage.removeItem(SAVE);}catch(e){} $('status').textContent='¡Listo, gracias!'; $('msg').textContent='Me estaré comunicando contigo por correo y/o WhatsApp para contarte tus resultados y los pasos a seguir para mejorar tu nivel de inglés.';
   }catch(e){
     $('status').textContent='No se pudo enviar';
     $('msg').textContent='Revisa tu internet y reintenta. Si sigue fallando, descarga el respaldo y envíaselo a tu profesor.';
