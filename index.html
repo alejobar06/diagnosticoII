@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Examen diagnóstico de inglés</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f3f5f6;color:#1d2326;margin:0;padding:16px;line-height:1.5}
+main{max-width:680px;margin:auto}
+section{background:#fff;border-radius:10px;padding:18px;margin-bottom:14px}
+h1,h2{color:#14505c;line-height:1.2}
+label{display:block;padding:6px 0}
+input[type=text],textarea{width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid #aab;border-radius:6px}
+button{background:#14505c;color:#fff;border:0;border-radius:6px;padding:12px 18px;font:inherit;cursor:pointer;margin:4px 4px 4px 0}
+button:disabled{opacity:.45;cursor:default}
+.q{margin:18px 0}.hide{display:none}
+#timer{position:sticky;top:0;background:#14505c;color:#fff;padding:8px;text-align:center;border-radius:6px;margin-bottom:10px}
+.text{background:#eef4f5;padding:12px;border-radius:6px}
+audio{display:block;width:100%;margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<div id="timer" class="hide"></div>
+
+<section id="start">
+<h1>Examen diagnóstico de inglés</h1>
+<p>Este examen <b>no se aprueba ni se pierde</b>. Sirve para saber desde dónde empezar las clases.</p>
+<ul>
+<li>Dura máximo <b>19 minutos</b>.</li>
+<li>Si no sabes una respuesta, marca <b>“No sé”</b>.</li>
+<li>No uses traductor, diccionario ni ayuda de otras personas.</li>
+<li>Necesitas sonido y micrófono (ideal: audífonos, en un lugar tranquilo).</li>
+<li>Tus respuestas y grabaciones se envían a tu profesor y solo se usan para preparar las clases.</li>
+</ul>
+<label>Nombre completo <input type="text" id="name" autocomplete="name"></label>
+<button id="go">Comenzar</button>
+</section>
+
+<div id="exam" class="hide">
+<div id="parts"></div>
+<button id="finish">Terminar y enviar</button>
+</div>
+
+<section id="end" class="hide">
+<h2 id="status">Enviando…</h2>
+<p id="msg">No cierres esta página.</p>
+<button id="retry" class="hide">Reintentar envío</button>
+<button id="dl" class="hide">Descargar respaldo</button>
+</section>
+</main>
+
+<script>
+// PEGA AQUÍ la URL de tu Apps Script (termina en /exec)
+const ENDPOINT='https://script.google.com/macros/s/AKfycbwnCTTd8LhvigLA5p85dgbdLZVxvMWQsCD6OZ1T5RtkvqTth50L-G8eGxE2r1KmEf46/exec';
+const MINUTES=19;
+
+// [pregunta, opciones]  (las respuestas correctas están en el script, no aquí)
+const PARTS=[
+{title:'Parte 1. Gramática y vocabulario',help:'Elige la opción que completa la frase. (5 minutos)',qs:[
+['Hello, my name ___ Carlos.',['is','are','am']],
+['I ___ in the finance area.',['works','work','working']],
+['She ___ an accountant.',['are','am','is']],
+['“Lunes” en inglés es:',['Sunday','Monday','Tuesday']],
+['___ you have a meeting today?',['Do','Does','Are']],
+['“Fifteen” es el número:',['50','5','15']],
+['Yesterday we ___ the report.',['finish','finished','finishing']],
+['Sales are ___ this month than last month.',['high','more high','higher']],
+['We are ___ a new system right now.',['testing','test','tested']],
+['How ___ money did the project cost?',['many','much','long']],
+['Next week I ___ going to visit a supplier.',['will','am','be']],
+['Did you ___ the invoice?',['sent','sends','send']]]},
+{title:'Parte 2. Lectura',help:'Lee los textos y responde. (4 minutos)',
+text:'<b>Text 1</b><br>Hi! I am Ana. I am 41 years old. I work in an office from Monday to Friday. I start at 8:00. I like coffee.',qs:[
+['How old is Ana?',['14','41','40']],
+['Ana works…',['every day','on weekends','from Monday to Friday']],
+['What does Ana like?',['Coffee','Tea','Juice']]],
+text2:'<b>Text 2</b><br>Dear team,<br>The budget meeting was on Tuesday, but we could not finish. We will meet again on Friday at 10 a.m. in Room 3. Please bring the sales figures from last month. Costs went up, so we need to find ways to save money.<br>Thanks, Laura',qs2:[
+['Why is there a new meeting?',['The room was closed','They did not finish the first one','Laura was on vacation']],
+['What must the team bring?',['Last month’s sales figures','A new budget','Coffee']],
+['What is the problem?',['Sales stopped','The system is new','Costs increased']]]},
+{title:'Parte 3. Escucha',help:'Pulsa el botón, escucha y responde. Máximo 2 veces cada audio. (3 minutos)',audios:[
+{say:'Hello. My name is Peter. I am from Canada. My phone number is five, five, two, nine.',qs:[
+['Peter is from…',['Colombia','Canada','China']],
+['Su número de teléfono es:',['5529','9925','5592']]]},
+{say:'The meeting is today at three o’clock.',qs:[
+['¿A qué hora es la reunión?',['1:00','2:00','3:00']]]},
+{say:'Hi, this is Mark. I am calling about the payment. We sent it last Thursday, but the amount was wrong. We paid two hundred dollars, and the invoice says two hundred and fifty. We will send the rest tomorrow morning.',qs:[
+['When did they send the payment?',['Last Tuesday','Last Thursday','Yesterday']],
+['How much is the invoice?',['$200','$215','$250']],
+['What will Mark do tomorrow?',['Send the rest of the money','Cancel the invoice','Visit the office']]]}]}
+];
+const WRITE=[
+'Escribe en inglés de 3 a 5 frases sobre ti: nombre, edad, ciudad y trabajo.',
+'Escribe un correo corto en inglés (30 a 40 palabras) a un compañero: cuéntale qué hiciste ayer y propón una reunión.'];
+const SPEAK=[
+'Preséntate en inglés: tu nombre, dónde vives, en qué trabajas y a qué hora empiezas.',
+'Cuenta en inglés qué hiciste el fin de semana pasado y qué vas a hacer en tus próximas vacaciones.'];
+
+const $=id=>document.getElementById(id), recs=[null,null], texts=[];
+let n=0, deadline, tick, done=false, sent=false, active=null, payload;
+
+function question([q,opts]){
+  const id='q'+(n++);
+  return `<div class="q"><b>${n}. ${q}</b>`+[...opts,'No sé'].map((o,i)=>`<label><input type="radio" name="${id}" value="${i}"> ${o}</label>`).join('')+'</div>';
+}
+$('parts').innerHTML=PARTS.map(p=>{
+  let h=`<section><h2>${p.title}</h2><p>${p.help}</p>`;
+  if(p.text)h+=`<div class="text" lang="en">${p.text}</div>`;
+  if(p.qs)h+=p.qs.map(question).join('');
+  if(p.text2)h+=`<div class="text" lang="en">${p.text2}</div>`+p.qs2.map(question).join('');
+  (p.audios||[]).forEach(a=>{const i=texts.push(a.say)-1;
+    h+=`<button class="play" data-i="${i}">▶ Escuchar audio ${i+1}</button>`+a.qs.map(question).join('');});
+  return h+'</section>';
+}).join('')
++'<section><h2>Parte 4. Escritura</h2><p>Escribe lo que puedas, aunque sean palabras sueltas. (4 minutos)</p>'
++WRITE.map((t,i)=>`<label>${t}<textarea id="w${i}" rows="5" maxlength="1500" spellcheck="false" autocorrect="off" lang="en"></textarea></label>`).join('')+'</section>'
++'<section><h2>Parte 5. Hablar</h2><p>Pulsa “Grabar”, habla y pulsa “Detener”. Máximo 1 minuto por grabación. Puedes repetirla. (3 minutos)</p>'
++SPEAK.map((t,i)=>`<div class="q"><b>${t}</b><br><button class="rec" data-i="${i}">● Grabar</button><audio id="a${i}" controls class="hide"></audio></div>`).join('')+'</section>';
+
+const plays={};
+document.querySelectorAll('.play').forEach(b=>b.onclick=()=>{
+  if(!('speechSynthesis' in window)){alert('Este navegador no reproduce audio. Avisa a tu profesor.');return;}
+  const i=b.dataset.i, u=new SpeechSynthesisUtterance(texts[i]);
+  u.lang='en-US'; u.rate=0.8;
+  const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('en')); if(v)u.voice=v;
+  speechSynthesis.cancel(); b.disabled=true;
+  u.onend=()=>{plays[i]=(plays[i]||0)+1; b.disabled=plays[i]>=2;};
+  u.onerror=()=>{b.disabled=false;};
+  speechSynthesis.speak(u);
+});
+
+const recButtons=[...document.querySelectorAll('.rec')];
+recButtons.forEach(b=>b.onclick=async()=>{
+  if(active){active.rec.stop();return;}
+  const i=+b.dataset.i; let stream;
+  recButtons.forEach(x=>x.disabled=true);
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}
+  catch(e){alert('No se pudo usar el micrófono. Permite el acceso y abre la página en Chrome o Safari.');recButtons.forEach(x=>x.disabled=false);return;}
+  if(done){stream.getTracks().forEach(t=>t.stop());return;}
+  const rec=new MediaRecorder(stream,{audioBitsPerSecond:32000}), chunks=[];
+  const stopped=new Promise(res=>{
+    rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=()=>{
+      clearTimeout(limit); stream.getTracks().forEach(t=>t.stop());
+      recs[i]=new Blob(chunks,{type:rec.mimeType});
+      $('a'+i).src=URL.createObjectURL(recs[i]); $('a'+i).classList.remove('hide');
+      b.textContent='● Grabar de nuevo'; recButtons.forEach(x=>x.disabled=false); active=null; res();
+    };
+  });
+  const limit=setTimeout(()=>rec.stop(),60000);
+  active={rec,stopped}; rec.start(); b.disabled=false; b.textContent='■ Detener';
+});
+
+$('go').onclick=()=>{
+  if(!$('name').value.trim()){$('name').focus();return;}
+  $('start').classList.add('hide'); $('exam').classList.remove('hide'); $('timer').classList.remove('hide');
+  deadline=Date.now()+MINUTES*60000; tick=setInterval(clock,500); clock(); scrollTo(0,0);
+};
+function clock(){
+  const s=Math.max(0,Math.round((deadline-Date.now())/1000));
+  $('timer').textContent='Tiempo restante: '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  if(!s)finish();
+}
+$('finish').onclick=()=>{if(confirm('¿Seguro que quieres terminar?'))finish();};
+
+const b64=blob=>new Promise(res=>{const r=new FileReader();r.onload=()=>res({type:blob.type,data:r.result.split(',')[1]});r.readAsDataURL(blob);});
+
+async function finish(){
+  if(done)return; done=true; clearInterval(tick);
+  if('speechSynthesis' in window)speechSynthesis.cancel();
+  $('exam').classList.add('hide'); $('timer').classList.add('hide'); $('end').classList.remove('hide'); scrollTo(0,0);
+  if(active){const a=active;a.rec.stop();await a.stopped;}
+  payload={
+    id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+    name:$('name').value.trim(),
+    answers:Array.from({length:n},(_,i)=>{const s=document.querySelector(`input[name=q${i}]:checked`);return s?+s.value:null;}),
+    writing:[$('w0').value,$('w1').value],
+    audios:await Promise.all(recs.map(r=>r?b64(r):null))
+  };
+  send();
+}
+async function send(){
+  $('status').textContent='Enviando…'; $('msg').textContent='No cierres esta página.';
+  $('retry').classList.add('hide'); $('dl').classList.add('hide');
+  try{
+    // text/plain evita el bloqueo CORS de Apps Script
+    const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
+    const j=await r.json(); if(!j.ok)throw new Error(j.error);
+    sent=true; $('status').textContent='¡Listo, gracias!'; $('msg').textContent='Tu profesor ya recibió tus respuestas.';
+  }catch(e){
+    $('status').textContent='No se pudo enviar';
+    $('msg').textContent='Revisa tu internet y reintenta. Si sigue fallando, descarga el respaldo y envíaselo a tu profesor.';
+    $('retry').classList.remove('hide'); $('dl').classList.remove('hide');
+  }
+}
+$('retry').onclick=send;
+$('dl').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
+  a.download='respaldo diagnostico.json'; a.click();
+};
+addEventListener('beforeunload',e=>{if(deadline&&!sent)e.preventDefault();});
+</script>
+</body>
+</html>
